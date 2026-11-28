@@ -53,7 +53,14 @@ where
         self.profile.aead_auth_tag_len()
     }
 
-    fn encrypt_rtp(&self, payload: &[u8], header: &rtp::Header, roc: u32) -> Result<BytesMut> {
+    fn encrypt_rtp(
+        &self,
+        payload: &[u8],
+        header: &rtp::Header,
+        roc: u32,
+        mki: &[u8],
+    ) -> Result<BytesMut> {
+        super::validate_rtp_mki(mki, self.profile.mki_len())?;
         // Grow the given buffer to fit the output.
         let header_len = header.marshal_size();
         let mut writer = BytesMut::with_capacity(payload.len() + self.aead_auth_tag_len());
@@ -317,7 +324,7 @@ mod tests {
         };
 
         let payload = vec![0u8; 100];
-        let encrypted = cipher.encrypt_rtp(&payload, &header, 0).unwrap();
+        let encrypted = cipher.encrypt_rtp(&payload, &header, 0, &[]).unwrap();
 
         let decrypted = cipher.decrypt_rtp(&encrypted, &header, 0).unwrap();
         assert_eq!(&decrypted[..], &payload[..]);
@@ -338,7 +345,7 @@ mod tests {
         };
 
         let payload = vec![0u8; 100];
-        let encrypted = cipher.encrypt_rtp(&payload, &header, 0).unwrap();
+        let encrypted = cipher.encrypt_rtp(&payload, &header, 0, &[]).unwrap();
 
         let decrypted = cipher.decrypt_rtp(&encrypted, &header, 0).unwrap();
         assert_eq!(&decrypted[..], &payload[..]);

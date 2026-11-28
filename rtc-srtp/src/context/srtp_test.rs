@@ -104,7 +104,7 @@ fn test_rtp_invalid_auth() -> Result<()> {
         };
 
         let pkt_raw = pkt.marshal()?;
-        let out = encrypt_context.encrypt_rtp(&pkt_raw)?;
+        let out = encrypt_context.encrypt_rtp(&pkt_raw, &[])?;
 
         let result = invalid_context.decrypt_rtp(&out);
         assert!(
@@ -143,7 +143,7 @@ fn test_rtp_lifecyle() -> Result<()> {
         };
 
         let encrypted_raw = encrypted_pkt.marshal()?;
-        let actual_encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+        let actual_encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &[])?;
         assert_eq!(
             actual_encrypted, encrypted_raw,
             "RTP packet with SeqNum invalid encryption: {}",
@@ -194,7 +194,9 @@ fn test_rtp_sha2_mki_lifecycle() -> Result<()> {
             payload: RTP_TEST_CASE_DECRYPTED.clone(),
         };
         let decrypted_raw = decrypted_pkt.marshal()?;
-        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+        let mki = [0xab, 0xcd];
+        assert!(encrypt_context.encrypt_rtp(&decrypted_raw, &[]).is_err());
+        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &mki)?;
 
         assert_eq!(
             encrypted.len(),
@@ -202,13 +204,13 @@ fn test_rtp_sha2_mki_lifecycle() -> Result<()> {
         );
         assert_eq!(
             &encrypted[encrypted.len() - auth_tag_len - mki_len..encrypted.len() - auth_tag_len],
-            &[0x00, 0x10]
+            &mki
         );
         assert_eq!(decrypt_context.decrypt_rtp(&encrypted)?, decrypted_raw);
 
         let mut with_changed_mki = encrypted.clone();
         let mki_offset = with_changed_mki.len() - auth_tag_len - mki_len;
-        with_changed_mki[mki_offset..mki_offset + mki_len].copy_from_slice(&[0xab, 0xcd]);
+        with_changed_mki[mki_offset..mki_offset + mki_len].copy_from_slice(&[0x12, 0x34]);
         assert_eq!(
             decrypt_context.decrypt_rtp(&with_changed_mki)?,
             decrypted_raw
@@ -228,7 +230,8 @@ fn test_rtp_sha2_mki_lifecycle() -> Result<()> {
             payload: RTP_TEST_CASE_DECRYPTED.clone(),
         };
         let decrypted_raw = decrypted_pkt.marshal()?;
-        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+        let next_mki = [0x12, 0x34];
+        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &next_mki)?;
 
         assert_eq!(
             encrypted.len(),
@@ -237,7 +240,7 @@ fn test_rtp_sha2_mki_lifecycle() -> Result<()> {
         let trailer_offset = encrypted.len() - auth_tag_len - trailer_data_len - mki_len;
         assert_eq!(
             &encrypted[trailer_offset..trailer_offset + mki_len],
-            &[0x00, 0x10]
+            &next_mki
         );
         assert_eq!(decrypt_context.decrypt_rtp(&encrypted)?, decrypted_raw);
 
@@ -269,6 +272,7 @@ fn test_rtp_mki_no_auth_lifecycle() -> Result<()> {
         0x62, 0x77, 0x60, 0x38, 0xc0, 0x6d, 0xc9, 0x41, 0x9f, 0x6d, 0xd9, 0x43, 0x3e, 0x7c,
     ]);
     let profile = ProtectionProfile::Aes128CmMkiNoAuth;
+    let mki = [0x00, 0x10];
     let mut encrypt_context = Context::new(&master_key, &master_salt, profile, None, None)?;
     let mut decrypt_context = Context::new(&master_key, &master_salt, profile, None, None)?;
 
@@ -281,7 +285,7 @@ fn test_rtp_mki_no_auth_lifecycle() -> Result<()> {
             payload: RTP_TEST_CASE_DECRYPTED.clone(),
         };
         let decrypted_raw = decrypted_pkt.marshal()?;
-        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &mki)?;
 
         assert_eq!(encrypted.len(), decrypted_raw.len() + 6);
         assert_eq!(&encrypted[encrypted.len() - 6..], &[0x00, 0x10, 0x00, 0x00, 0x00, 0x20]);
@@ -300,7 +304,7 @@ fn test_rtp_mki_no_auth_lifecycle() -> Result<()> {
         },
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
-    let before_rollover = encrypt_context.encrypt_rtp(&before_rollover.marshal()?)?;
+    let before_rollover = encrypt_context.encrypt_rtp(&before_rollover.marshal()?, &mki)?;
     assert_eq!(
         &before_rollover[before_rollover.len() - 6..],
         &[0x00, 0x10, 0x00, 0x00, 0x00, 0x20]
@@ -314,7 +318,7 @@ fn test_rtp_mki_no_auth_lifecycle() -> Result<()> {
         },
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
-    let rollover = encrypt_context.encrypt_rtp(&rollover.marshal()?)?;
+    let rollover = encrypt_context.encrypt_rtp(&rollover.marshal()?, &mki)?;
     assert_eq!(
         &rollover[rollover.len() - 6..],
         &[0x00, 0x10, 0x00, 0x00, 0x01, 0x20]
@@ -329,7 +333,7 @@ fn test_rtp_mki_no_auth_lifecycle() -> Result<()> {
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let decrypted_raw = decrypted_pkt.marshal()?;
-    let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+    let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &mki)?;
 
     assert_eq!(
         &encrypted[encrypted.len() - 6..],
@@ -371,7 +375,7 @@ fn test_rtp_trailer_rollover_counter_lifecycle() -> Result<()> {
             payload: RTP_TEST_CASE_DECRYPTED.clone(),
         };
         let decrypted_raw = decrypted_pkt.marshal()?;
-        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw)?;
+        let encrypted = encrypt_context.encrypt_rtp(&decrypted_raw, &[0x00, 0x10])?;
         let auth_tag_len = profile.rtp_auth_tag_len();
         let trailer_offset = encrypted.len() - auth_tag_len - 4;
 
@@ -410,7 +414,7 @@ fn test_rtp_trailer_rollover_counter_resynchronizes_existing_state() -> Result<(
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let old_plaintext = old_packet.marshal()?;
-    let old_encrypted = old_encrypt_context.encrypt_rtp(&old_plaintext)?;
+    let old_encrypted = old_encrypt_context.encrypt_rtp(&old_plaintext, &[0x00, 0x10])?;
     assert_eq!(decrypt_context.decrypt_rtp(&old_encrypted)?, old_plaintext);
     assert_eq!(decrypt_context.get_roc(ssrc), Some(1));
 
@@ -425,7 +429,7 @@ fn test_rtp_trailer_rollover_counter_resynchronizes_existing_state() -> Result<(
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let restarted_plaintext = restarted_packet.marshal()?;
-    let restarted_encrypted = restarted_encrypt_context.encrypt_rtp(&restarted_plaintext)?;
+    let restarted_encrypted = restarted_encrypt_context.encrypt_rtp(&restarted_plaintext, &[0x00, 0x10])?;
     let mut invalid_restarted_encrypted = restarted_encrypted.clone();
     let trailer_offset = invalid_restarted_encrypted.len() - profile.rtp_auth_tag_len() - 4;
     invalid_restarted_encrypted[trailer_offset..trailer_offset + 3]
@@ -448,7 +452,7 @@ fn test_rtp_trailer_rollover_counter_resynchronizes_existing_state() -> Result<(
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let following_plaintext = following_packet.marshal()?;
-    let following_encrypted = restarted_encrypt_context.encrypt_rtp(&following_plaintext)?;
+    let following_encrypted = restarted_encrypt_context.encrypt_rtp(&following_plaintext, &[0x00, 0x10])?;
     assert_eq!(
         decrypt_context.decrypt_rtp(&following_encrypted)?,
         following_plaintext
@@ -485,7 +489,7 @@ fn test_replace_shared_cipher_preserves_rollover_state() -> Result<()> {
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let late_plaintext = late_packet.marshal()?;
-    let late_encrypted = encrypt_context.encrypt_rtp(&late_plaintext)?;
+    let late_encrypted = encrypt_context.encrypt_rtp(&late_plaintext, &[0x00, 0x10])?;
 
     let before_rollover = rtp::Packet {
         header: rtp::Header {
@@ -496,7 +500,7 @@ fn test_replace_shared_cipher_preserves_rollover_state() -> Result<()> {
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let before_rollover_plaintext = before_rollover.marshal()?;
-    let before_rollover_encrypted = encrypt_context.encrypt_rtp(&before_rollover_plaintext)?;
+    let before_rollover_encrypted = encrypt_context.encrypt_rtp(&before_rollover_plaintext, &[0x00, 0x10])?;
     assert_eq!(
         decrypt_context.decrypt_rtp(&before_rollover_encrypted)?,
         before_rollover_plaintext
@@ -517,7 +521,7 @@ fn test_replace_shared_cipher_preserves_rollover_state() -> Result<()> {
         payload: RTP_TEST_CASE_DECRYPTED.clone(),
     };
     let after_rollover_plaintext = after_rollover.marshal()?;
-    let after_rollover_encrypted = encrypt_context.encrypt_rtp(&after_rollover_plaintext)?;
+    let after_rollover_encrypted = encrypt_context.encrypt_rtp(&after_rollover_plaintext, &[0x00, 0x10])?;
     assert_eq!(
         decrypt_context.decrypt_rtp(&after_rollover_encrypted)?,
         after_rollover_plaintext

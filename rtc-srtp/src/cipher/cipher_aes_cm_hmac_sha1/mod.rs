@@ -3,7 +3,7 @@ use hmac::{Hmac, Mac};
 use sha1::Sha1;
 use sha2::Sha256;
 
-use super::{Cipher, Kdf};
+use super::{Cipher, Kdf, validate_rtp_mki};
 use crate::key_derivation::*;
 use crate::protection_profile::*;
 use shared::error::{Error, Result};
@@ -66,7 +66,6 @@ impl Auth {
 
 pub const CIPHER_AES_CM_HMAC_SHA1AUTH_TAG_LEN: usize = 10;
 const RTP_TRAILER_DATA_LEN: usize = 4;
-pub(super) const RTP_MKI: [u8; 2] = [0x00, 0x10];
 const RTP_TRAILER_DATA_FLAGS: u8 = 0x20;
 
 fn rtp_trailer_data_len(profile: ProtectionProfile, sequence_number: u16) -> usize {

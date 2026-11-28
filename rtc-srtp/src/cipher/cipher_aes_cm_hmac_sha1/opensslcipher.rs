@@ -1,6 +1,6 @@
 use super::{
-    Cipher, CipherInner, RTP_MKI, rtp_rollover_counter, rtp_trailer_data,
-    rtp_trailer_data_len,
+    Cipher, CipherInner, rtp_rollover_counter, rtp_trailer_data, rtp_trailer_data_len,
+    validate_rtp_mki,
 };
 use crate::cipher::Kdf;
 use crate::key_derivation::*;
@@ -103,9 +103,11 @@ impl Cipher for CipherAesCmHmacSha1 {
         plaintext: &[u8],
         header: &rtp::Header,
         roc: u32,
+        mki: &[u8],
     ) -> Result<BytesMut> {
         let header_len = header.marshal_size();
         let mki_len = self.inner.profile.mki_len();
+        validate_rtp_mki(mki, mki_len)?;
         let trailer_data_len = rtp_trailer_data_len(self.inner.profile, header.sequence_number);
         let mut writer = BytesMut::with_capacity(
             plaintext.len() + self.rtp_auth_tag_len() + mki_len + trailer_data_len,
@@ -139,9 +141,7 @@ impl Cipher for CipherAesCmHmacSha1 {
 
         // Generate and write the auth tag.
         let auth_tag = &self.inner.generate_srtp_auth_tag(&writer, roc)[..self.rtp_auth_tag_len()];
-        if mki_len > 0 {
-            writer.extend_from_slice(&RTP_MKI[..mki_len]);
-        }
+        writer.extend_from_slice(mki);
         if let Some(trailer_data) =
             rtp_trailer_data(self.inner.profile, header.sequence_number, roc)
         {

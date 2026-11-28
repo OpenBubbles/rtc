@@ -344,7 +344,7 @@ fn test_encrypt_aead_aes_128_gcm_rtp() {
     .expect("Error creating srtp context");
 
     let gotten_encrypted_rtp_packet = ctx
-        .encrypt_rtp(&DECRYPTED_RTP_PACKET)
+        .encrypt_rtp(&DECRYPTED_RTP_PACKET, &[])
         .expect("Error encrypting rtp payload");
 
     assert_eq!(
@@ -422,7 +422,7 @@ fn test_encrypt_aes_256_cm_rtp() {
     .expect("Error creating srtp context");
 
     let gotten_encrypted_rtp_packet = ctx
-        .encrypt_rtp(&DECRYPTED_RTP_PACKET)
+        .encrypt_rtp(&DECRYPTED_RTP_PACKET, &[])
         .expect("Error encrypting rtp payload");
 
     assert_eq!(

@@ -60,8 +60,15 @@ pub trait Cipher: Send + Sync {
         None
     }
 
-    /// Encrypt RTP payload.
-    fn encrypt_rtp(&self, payload: &[u8], header: &rtp::Header, roc: u32) -> Result<BytesMut>;
+    /// Encrypt RTP payload using the packet-specific MKI.
+    /// The MKI length must match the protection profile's configured length.
+    fn encrypt_rtp(
+        &self,
+        payload: &[u8],
+        header: &rtp::Header,
+        roc: u32,
+        mki: &[u8],
+    ) -> Result<BytesMut>;
 
     /// Decrypt RTP payload.
     fn decrypt_rtp(&self, payload: &[u8], header: &rtp::Header, roc: u32) -> Result<BytesMut>;
@@ -71,6 +78,16 @@ pub trait Cipher: Send + Sync {
 
     /// Decrypt RTCP payload.
     fn decrypt_rtcp(&self, payload: &[u8], srtcp_index: usize, ssrc: u32) -> Result<BytesMut>;
+}
+
+fn validate_rtp_mki(mki: &[u8], expected_len: usize) -> Result<()> {
+    if mki.len() != expected_len {
+        return Err(Error::Other(format!(
+            "SRTP MKI must be len {expected_len}, got {}",
+            mki.len()
+        )));
+    }
+    Ok(())
 }
 
 /// Create immutable SRTP cipher material that can be shared by multiple

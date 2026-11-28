@@ -149,14 +149,11 @@ pub(crate) fn parse_rtpmap(rtpmap: &str) -> Result<Codec> {
 
 pub(crate) fn parse_fmtp(fmtp: &str) -> Result<Codec> {
     // a=fmtp:<format> <format specific parameters>
-    let split: Vec<&str> = fmtp.split_whitespace().collect();
-    if split.len() != 2 {
-        return Err(Error::MissingWhitespace);
-    }
+    let (first, fmtp) = fmtp.split_once(" ").ok_or(Error::MissingWhitespace)?;
 
-    let fmtp = split[1].to_string();
+    let fmtp = fmtp.to_string();
 
-    let split: Vec<&str> = split[0].split(':').collect();
+    let split: Vec<&str> = first.split(':').collect();
     if split.len() != 2 {
         return Err(Error::MissingColon);
     }

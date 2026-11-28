@@ -49,7 +49,7 @@ fn benchmark_encrypt_rtp_aes_128_cm_hmac_sha1(g: &mut BenchmarkGroup<WallTime>) 
                 pkt.marshal().unwrap()
             },
             |pkt_raw| {
-                ctx.encrypt_rtp(&pkt_raw).unwrap();
+                ctx.encrypt_rtp(&pkt_raw, &[]).unwrap();
             },
             criterion::BatchSize::LargeInput,
         );
@@ -98,7 +98,7 @@ fn benchmark_decrypt_rtp_aes_128_cm_hmac_sha1(g: &mut BenchmarkGroup<WallTime>) 
                     payload: pld.clone().into(),
                 };
                 seq += 1;
-                setup_ctx.encrypt_rtp(&pkt.marshal().unwrap()).unwrap()
+                setup_ctx.encrypt_rtp(&pkt.marshal().unwrap(), &[]).unwrap()
             },
             |encrypted| ctx.decrypt_rtp(&encrypted).unwrap(),
             criterion::BatchSize::LargeInput,

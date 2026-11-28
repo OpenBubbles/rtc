@@ -63,6 +63,7 @@ impl Context {
         &mut self,
         plaintext: &[u8],
         header: &rtp::Header,
+        mki: &[u8],
     ) -> Result<BytesMut> {
         let (roc, diff, ovf) = self
             .get_srtp_ssrc_state(header.ssrc)
@@ -75,7 +76,7 @@ impl Context {
             return Err(Error::ErrExceededMaxPackets);
         }
 
-        let dst = self.cipher.encrypt_rtp(plaintext, header, roc)?;
+        let dst = self.cipher.encrypt_rtp(plaintext, header, roc, mki)?;
 
         self.get_srtp_ssrc_state(header.ssrc)
             .update_rollover_count(header.sequence_number, diff);
@@ -83,11 +84,12 @@ impl Context {
         Ok(dst)
     }
 
-    /// EncryptRTP marshals and encrypts an RTP packet, writing to the dst buffer provided.
+    /// EncryptRTP marshals and encrypts an RTP packet with the supplied packet-specific MKI.
+    /// The MKI length must match the protection profile's configured length.
     /// If the dst buffer does not have the capacity to hold `len(plaintext) + 10` bytes, a new one will be allocated and returned.
-    pub fn encrypt_rtp(&mut self, plaintext: &[u8]) -> Result<BytesMut> {
+    pub fn encrypt_rtp(&mut self, plaintext: &[u8], mki: &[u8]) -> Result<BytesMut> {
         let mut buf = plaintext;
         let header = rtp::Header::unmarshal(&mut buf)?;
-        self.encrypt_rtp_with_header(plaintext, &header)
+        self.encrypt_rtp_with_header(plaintext, &header, mki)
     }
 }
