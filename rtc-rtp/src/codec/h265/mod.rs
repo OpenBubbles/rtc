@@ -1052,27 +1052,27 @@ impl Depacketizer for H265Packet {
 
             let fu_header = decoded.fu_header();
             if fu_header.s() {
-                if !cfg!(test) && self.fua_buffer.as_ref().is_some_and(|buf| !buf.is_empty()) {
-                    println!(
-                        "umbrees h265_fu dropping stale buffered fragment before new start buffered_len={} new_fu_type={} payload_header={:04x}",
-                        self.fua_buffer.as_ref().map(|buf| buf.len()).unwrap_or(0),
-                        fu_header.fu_type(),
-                        payload_header.0,
-                    );
-                }
+                // if !cfg!(test) && self.fua_buffer.as_ref().is_some_and(|buf| !buf.is_empty()) {
+                //     println!(
+                //         "umbrees h265_fu dropping stale buffered fragment before new start buffered_len={} new_fu_type={} payload_header={:04x}",
+                //         self.fua_buffer.as_ref().map(|buf| buf.len()).unwrap_or(0),
+                //         fu_header.fu_type(),
+                //         payload_header.0,
+                //     );
+                // }
                 self.fua_buffer = Some(BytesMut::new());
             } else if self.fua_buffer.is_none() {
-                if !cfg!(test) {
-                    println!(
-                        "umbrees h265_fu fragment without start s={} e={} fu_type={} payload_header={:04x} payload_len={} prefix={}",
-                        fu_header.s(),
-                        fu_header.e(),
-                        fu_header.fu_type(),
-                        payload_header.0,
-                        payload.len(),
-                        Self::payload_prefix(payload),
-                    );
-                }
+                // if !cfg!(test) {
+                //     println!(
+                //         "umbrees h265_fu fragment without start s={} e={} fu_type={} payload_header={:04x} payload_len={} prefix={}",
+                //         fu_header.s(),
+                //         fu_header.e(),
+                //         fu_header.fu_type(),
+                //         payload_header.0,
+                //         payload.len(),
+                //         Self::payload_prefix(payload),
+                //     );
+                // }
                 self.fua_buffer = Some(BytesMut::new());
             }
 
@@ -1080,18 +1080,18 @@ impl Depacketizer for H265Packet {
                 fua_buffer.put(&*decoded.payload());
             }
 
-            if !cfg!(test) {
-                println!(
-                    "umbrees h265_fu part s={} e={} fu_type={} payload_header={:04x} frag_payload_len={} buffered_len={} prefix={}",
-                    fu_header.s(),
-                    fu_header.e(),
-                    fu_header.fu_type(),
-                    payload_header.0,
-                    decoded.payload().len(),
-                    self.fua_buffer.as_ref().map(|buf| buf.len()).unwrap_or(0),
-                    Self::payload_prefix(payload),
-                );
-            }
+            // if !cfg!(test) {
+            //     println!(
+            //         "umbrees h265_fu part s={} e={} fu_type={} payload_header={:04x} frag_payload_len={} buffered_len={} prefix={}",
+            //         fu_header.s(),
+            //         fu_header.e(),
+            //         fu_header.fu_type(),
+            //         payload_header.0,
+            //         decoded.payload().len(),
+            //         self.fua_buffer.as_ref().map(|buf| buf.len()).unwrap_or(0),
+            //         Self::payload_prefix(payload),
+            //     );
+            // }
 
             self.payload = H265Payload::H265FragmentationUnitPacket(decoded);
 
@@ -1111,19 +1111,19 @@ impl Depacketizer for H265Packet {
                     return Err(Error::ErrH265CorruptedPacket);
                 }
 
-                if !cfg!(test) {
-                    println!(
-                        "umbrees h265_fu complete nal_header={:04x} nal_type={} annexb_len={} annexb_prefix={}",
-                        nal_header.0,
-                        nal_header.nalu_type(),
-                        out.len(),
-                        out.iter()
-                            .take(12)
-                            .map(|byte| format!("{byte:02x}"))
-                            .collect::<Vec<_>>()
-                            .join(""),
-                    );
-                }
+                // if !cfg!(test) {
+                //     println!(
+                //         "umbrees h265_fu complete nal_header={:04x} nal_type={} annexb_len={} annexb_prefix={}",
+                //         nal_header.0,
+                //         nal_header.nalu_type(),
+                //         out.len(),
+                //         out.iter()
+                //             .take(12)
+                //             .map(|byte| format!("{byte:02x}"))
+                //             .collect::<Vec<_>>()
+                //             .join(""),
+                //     );
+                // }
 
                 return Ok(out.freeze());
             }
@@ -1143,15 +1143,15 @@ impl Depacketizer for H265Packet {
                 Self::append_annex_b_nal(&mut out, &unit.nal_unit());
             }
 
-            if !cfg!(test) {
-                println!(
-                    "umbrees h265_ap complete units={} annexb_len={} payload_header={:04x} prefix={}",
-                    1 + decoded.other_units().len(),
-                    out.len(),
-                    payload_header.0,
-                    Self::payload_prefix(payload),
-                );
-            }
+            // if !cfg!(test) {
+            //     println!(
+            //         "umbrees h265_ap complete units={} annexb_len={} payload_header={:04x} prefix={}",
+            //         1 + decoded.other_units().len(),
+            //         out.len(),
+            //         payload_header.0,
+            //         Self::payload_prefix(payload),
+            //     );
+            // }
 
             self.payload = H265Payload::H265AggregationPacket(decoded);
             return Ok(out.freeze());
